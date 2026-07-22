@@ -1,24 +1,24 @@
 #!/usr/bin/env sh
-# install.sh — 获取 docker-compose.yml 与 env.template，生成 .env，并以指定 project 启动
-# 支持来源：
-#   1) 直链 HTTP(S) 文件（public 或带认证头）
-#   2) Git 仓库单文件（SSH/HTTPS）：格式 repo.git#branch:path/to/file （用 sparse-checkout）
+# install.sh - Download docker-compose.yml and env.template, generate .env, and start with specified project
+# Supported sources:
+#   1) Direct HTTP(S) files (public or with auth headers)
+#   2) Git repository single files (SSH/HTTPS): format repo.git#branch:path/to/file (using sparse-checkout)
 #
-# 必填输入（命令行或环境变量）：
+# Required input (command line or environment variables):
 #   COMPOSE_PROJECT_NAME   HOSTNAME   PUBLIC_IPV4_DOMAIN   PRIVATE_IPV4_DOMAIN
 #
-# 必填来源（命令行或环境变量）：
+# Required sources (command line or environment variables):
 #   COMPOSE_SRC   ENV_TMPL_SRC
-#     - 直链示例：https://example.com/path/docker-compose.yml
-#     - Git 单文件示例（SSH）：git@github.com:owner/repo.git#main:deploy/docker-compose.yml
-#     - Git 单文件示例（HTTPS）：https://github.com/owner/repo.git#main:deploy/env.template
+#     - Direct link example: https://example.com/path/docker-compose.yml
+#     - Git single file example (SSH): git@github.com:owner/repo.git#main:deploy/docker-compose.yml
+#     - Git single file example (HTTPS): https://github.com/owner/repo.git#main:deploy/env.template
 #
-# 可选认证输入：
-#   TOKEN         —— 用于 HTTPS（Git 或 API/直链）：作为 Bearer 放入 Authorization 头
-#   AUTH_HEADER   —— 自定义完整 Authorization 头；存在时优先于 TOKEN
-#   SSH_KEY       —— 指定 SSH 私钥路径，用于 SSH URL（默认用当前用户 key/agent）
+# Optional authentication input:
+#   TOKEN         -- For HTTPS (Git or API/direct link): placed as Bearer in Authorization header
+#   AUTH_HEADER   -- Custom complete Authorization header; takes priority over TOKEN when present
+#   SSH_KEY       -- Specify SSH private key path for SSH URLs (defaults to current user key/agent)
 #
-# 运行示例（推荐把 project 也传给 -p）：
+# Running example (recommend passing project to -p as well):
 #   COMPOSE_PROJECT_NAME=node35 \
 #   HOSTNAME=node35.raspberrypi.xnerv.wang \
 #   PUBLIC_IPV4_DOMAIN=node35.raspberrypi.xnerv.wang \
@@ -28,7 +28,7 @@
 #   TOKEN=github_pat_xxx \
 #   ./install.sh -y
 #
-# 最终会在当前目录生成/覆盖：
+# Final output in current directory (will generate/overwrite):
 #   ./docker-compose.yml
 #   ./.env
 
@@ -37,7 +37,7 @@ set -eu
 YES=0
 [ "${ASSUME_YES:-}" = "1" ] && YES=1
 
-# ------------ 参数解析 ------------
+# ------------ Parameter parsing ------------
 usage() {
   cat <<'EOF'
 Usage:
@@ -58,16 +58,16 @@ Optional:
   ENV_FILE               Local .env path (default: .env)
 
   # stunnel: 
-  #   - 当 profile 含 'stunnel-mtls' 时：必须提供以下三者
+  #   - When profile contains 'stunnel-mtls': must provide the following three
   #     STUNNEL_CAFILE_SRC / STUNNEL_CERT_SRC / STUNNEL_KEY_SRC
-  #   - 当 profile 含 'stunnel-https' 时：必须提供以下两者
+  #   - When profile contains 'stunnel-https': must provide the following two
   #     STUNNEL_CERT_SRC / STUNNEL_KEY_SRC
 
   STUNNEL_CAFILE_SRC     Source of CA file (URL or git single-file)
   STUNNEL_CERT_SRC       Source of cert (URL or git single-file)
   STUNNEL_KEY_SRC        Source of private key (URL or git single-file)
 
-  # 目标文件名（可选）：若未设置，将自动使用来源 URL/单文件规格的原始文件名
+  # Target filename (optional): if not set, will automatically use original filename from source URL/single-file spec
   STUNNEL_CAFILE_DEST    Local filename for CA
   STUNNEL_CERT_DEST      Local filename for cert
   STUNNEL_KEY_DEST       Local filename for key

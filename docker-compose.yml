@@ -3,7 +3,7 @@ services:
     profiles: ["liteflow"]
     build:
       context: https://github.com/xnervwang/liteflow.git#master
-      # 否则有时会遇到apk拉取问题
+      # Otherwise sometimes encounter apk fetch issues
       network: host
       args:
         # Don't use `local` otherwise Liteflow/Dockerfile would run `mv /tmp/Liteflow /source/Liteflow`,
@@ -12,10 +12,11 @@ services:
         SOURCE: https://github.com/xnervwang/Liteflow.git
         BRANCH: master
     image: liteflow:master
-    # 只影响是否去Registry拉镜像，不影响本地构建。如果已有同名本地镜像，即使git repo有修改，
-    # 也不会重新构建镜像。 如果需要强制重新build，请使用--build选项，例如：
+    # Only affects whether to pull image from Registry, doesn't affect local build. If a local image
+    # with the same name already exists, even if the git repo has changes, the image won't be rebuilt.
+    # If you need to force rebuild, use the --build option, for example:
     # docker compose -f docker-compose.yml up -d --build
-    pull_policy: never          # 避免先尝试拉取远端镜像
+    pull_policy: never          # Avoid trying to pull remote image first
     depends_on:
       liteflow-conf-puller:
         condition: service_healthy
@@ -39,7 +40,7 @@ services:
         target: /app/etc
         read_only: true
         bind:
-          create_host_path: false   # ← 不存在则报错，禁止自动创建
+          create_host_path: false   # Fail if not exists, prohibit auto-creation
     restart: unless-stopped
 
   liteflow-conf-watcher:
@@ -56,14 +57,14 @@ services:
         condition: service_healthy
       dockerproxy:
         condition: service_healthy
-    # 不要使用host网络，否则无法连接dockerproxy，因为后者不使用host网络。
+    # Don't use host network, otherwise cannot connect to dockerproxy, because the latter doesn't use host network.
     healthcheck:
       test:
         - CMD-SHELL
         - |
           set -e
           [ -s /app/etc/${CONF_FILE} ] || exit 1
-          # docker-socket-proxy 的标准 _ping 接口应返回 "OK"
+          # docker-socket-proxy's standard _ping interface should return "OK"
           wget -qO- http://dockerproxy:2375/_ping | grep -q '^OK$'
       interval: 15s
       timeout: 3s
@@ -75,7 +76,7 @@ services:
       TARGET: "${COMPOSE_PROJECT_NAME}-liteflow-1"
       CONF_FILE: /app/etc/${CONF_FILE}
     volumes:
-      # 必须映射整个目录，不能仅映射单个liteflow.conf文件，否则mv等动作无法被捕捉。
+      # Must map the entire directory, cannot map only the liteflow.conf file, otherwise mv actions cannot be captured.
       - type: bind
         source: ${CONF_DIR}
         target: /app/etc
@@ -99,14 +100,14 @@ services:
       start_period: 10s
     environment:
       TZ: ${TZ}
-      # —— 运行模式（git）：——
+      # Run mode (git):
       CONF_REPO: ${CONF_REPO}
       CONF_SRC: output/${HOSTNAME}.conf
       DEST_FILE: /app/etc/${CONF_FILE}
       INTERVAL: "${INTERVAL}"
       READY_FLAG: ${PULLER_READY_FLAG}
-      # BACKUP: "1"                                  # 可选：覆盖前备份
-      FORCE: "1"                                   # 可选：未开启 BACKUP 时允许覆盖
+      # BACKUP: "1"                                  # Optional: backup before overwrite
+      FORCE: "1"                                   # Optional: allow overwrite when BACKUP not enabled
     volumes:
       - type: bind
         source: ${CONF_DIR}
@@ -139,7 +140,7 @@ services:
       test:
         - CMD-SHELL
         - |
-          # 检查 TCP 监听：/proc/net/tcp{,6} 中状态 0A=LISTEN
+          # Check TCP listening: status 0A=LISTEN in /proc/net/tcp{,6}
           hex=$(printf "%04X" $${LOCAL_PORT})
           awk -v h="$$hex" 'NR>1{split($2,a,":"); if(a[2]==h && $4=="0A") f=1} END{exit f?0:1}' /proc/net/tcp /proc/net/tcp6
       interval: 15s
@@ -196,10 +197,10 @@ services:
 
   dockerproxy:
     profiles: ["proxy"]
-    # 因为标签名不变，所以当docker hub上该标签发生变动时，本地并不会重新拉取，除非用
-    # docker compose up -d --pull always强制重新拉取。 
+    # Because the tag name doesn't change, when the tag changes on docker hub, local won't re-pull,
+    # unless using docker compose up -d --pull always to force re-pull. 
     image: tecnativa/docker-socket-proxy:latest
-    # 不要使用host网络，避免将docker控制面暴露于host网络。
+    # Don't use host network, avoid exposing docker control plane to host network.
     environment:
       TZ: ${TZ}
       LOG_LEVEL: ${DOCKERPROXY_LOG_LEVEL}
@@ -231,7 +232,7 @@ services:
       network: host
     image: xnervwang/ddns-go-docker:main
     pull_policy: never
-    # 必须 host 模式，private IPv4 才能取到宿主机内网 IP
+    # Must use host mode, so private IPv4 can get host machine's internal IP
     network_mode: host
     healthcheck:
       test: ["CMD-SHELL", "pidof ddns-go >/dev/null"]
@@ -244,7 +245,7 @@ services:
       LANG: ${DDNS_GO_LANG}
       NOT_ALLOW_WAN_ACCESS: "true"
 
-      # —— 公网（A/AAAA 只启用 IPv4；IPv6 先关）——
+      # Public network (A/AAAA only enable IPv4; IPv6 disabled for now)
       PUBLIC_PROFILE_NAME: ${DDNS_GO_PUBLIC_PROFILE_NAME}
       PUBLIC_IPV4_ENABLE: "true"
       PUBLIC_IPV4_GETTYPE: "url"
@@ -256,7 +257,7 @@ services:
       PUBLIC_DNS_ID: ${DDNS_GO_ALIDNS_ID}
       PUBLIC_DNS_SECRET: ${DDNS_GO_ALIDNS_SECRET}
 
-      # —— 内网（只启用 IPv4，走网卡获取）——
+      # Private network (only enable IPv4, get via network interface)
       PRIVATE_PROFILE_NAME: ${DDNS_GO_PRIVATE_PROFILE_NAME}
       PRIVATE_IPV4_ENABLE: "true"
       PRIVATE_IPV4_GETTYPE: "netInterface"
@@ -267,7 +268,7 @@ services:
       PRIVATE_DNS_NAME: ${DDNS_GO_DNS_NAME}
       PRIVATE_DNS_ID: ${DDNS_GO_ALIDNS_ID}
       PRIVATE_DNS_SECRET: ${DDNS_GO_ALIDNS_SECRET}
-      # —— Web 登录（必需：用户名与 bcrypt 哈希）——
+      # Web login (required: username and bcrypt hash)
       WEB_USERNAME: ${DDNS_GO_WEB_USERNAME}
       WEB_PASSWORD_HASH: ${DDNS_GO_WEB_PASSWORD_HASH}
     restart: unless-stopped
